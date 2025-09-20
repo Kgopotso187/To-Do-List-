@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced To-Do List</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg, #f0f4f8, #d9e2ef);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 50px;
+  margin: 0;
+  transition: background 0.5s;
+}
+
+.container {
+  background-color: #fff;
+  padding: 30px 20px;
+  border-radius: 15px;
+  box-shadow: 0 12px 25px rgba(0,0,0,0.15);
+  width: 100%;
+  max-width: 400px;
+  transition: transform 0.3s;
+}
+
+.container:hover {
+  transform: translateY(-5px);
+}
+
+h1 {
+  text-align: center;
+  color: #333;
+  margin-bottom: 25px;
+}
+
+.input-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+#taskInput, #categorySelect, #prioritySelect {
+  flex: 1 1 100px;
+  padding: 10px;
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  transition: border 0.3s, box-shadow 0.3s;
+}
+
+#taskInput:focus, #categorySelect:focus, #prioritySelect:focus {
+  border-color: #007bff;
+  box-shadow: 0 0 5px rgba(0,123,255,0.3);
+  outline: none;
+}
+
+#addTaskBtn {
+  padding: 10px;
+  border: none;
+  background-color: #007bff;
+  color: white;
+  border-radius: 8px;
+  cursor: pointer;
+  flex: 1 1 80px;
+  transition: background 0.3s, transform 0.2s;
+}
+
+#addTaskBtn:hover {
+  background-color: #0056b3;
+  transform: scale(1.05);
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+li {
+  padding: 12px;
+  background-color: #f9f9f9;
+  border: 1px solid #ddd;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: grab;
+  flex-wrap: wrap;
+  transition: transform 0.3s, background-color 0.3s;
+}
+
+li.dragging {
+  opacity: 0.5;
+  transform: scale(1.05);
+}
+
+li.completed {
+  color: gray;
+}
+
+li.completed .task-text {
+  position: relative;
+  text-decoration: line-through;
+}
+
+li.completed .task-text::after {
+  content: '✔';
+  position: absolute;
+  right: -20px;
+  top: 0;
+  color: #28a745;
+  font-size: 18px;
+  animation: checkAnim 0.5s ease;
+}
+
+@keyframes checkAnim {
+  0% { transform: scale(0); opacity: 0; }
+  50% { transform: scale(1.5); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.task-info {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: 1;
+  min-width: 100px;
+}
+
+.task-text {
+  font-size: 14px;
+}
+
+.category {
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: white;
+}
+
+.category.Work { background-color: #007bff; }
+.category.Personal { background-color: #28a745; }
+.category.Study { background-color: #ffc107; }
+
+.priority {
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.priority.High { color: #ff4c4c; }
+.priority.Medium { color: #ff9900; }
+.priority.Low { color: #28a745; }
+
+.deleteBtn {
+  background-color: #ff4c4c;
+  border: none;
+  padding: 5px 8px;
+  border-radius: 5px;
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+  transition: background 0.3s, transform 0.2s;
+}
+
+.deleteBtn:hover {
+  background-color: #cc0000;
+  transform: scale(1.1);
+}
+
+@media (max-width: 500px) {
+  .input-container { flex-direction: column; }
+  #addTaskBtn { flex: 1; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Advanced To-Do List</h1>
+  <div class="input-container">
+    <input type="text" id="taskInput" placeholder="Add a new task...">
+    <select id="categorySelect">
+      <option value="Work">Work</option>
+      <option value="Personal">Personal</option>
+      <option value="Study">Study</option>
+    </select>
+    <select id="prioritySelect">
+      <option value="High">High</option>
+      <option value="Medium">Medium</option>
+      <option value="Low">Low</option>
+    </select>
+    <button id="addTaskBtn">Add</button>
+  </div>
+  <ul id="taskList"></ul>
+</div>
+
+<script>
+const taskInput = document.getElementById('taskInput');
+const addTaskBtn = document.getElementById('addTaskBtn');
+const taskList = document.getElementById('taskList');
+const categorySelect = document.getElementById('categorySelect');
+const prioritySelect = document.getElementById('prioritySelect');
+
+let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+
+window.onload = function() {
+  tasks.forEach(task => {
+    createTaskElement(task.text, task.category, task.priority, task.completed);
+  });
+};
+
+addTaskBtn.addEventListener('click', addTask);
+taskInput.addEventListener('keypress', e => { if(e.key==='Enter') addTask(); });
+
+function addTask() {
+  const text = taskInput.value.trim();
+  if(!text) return;
+  const category = categorySelect.value;
+  const priority = prioritySelect.value;
+  createTaskElement(text, category, priority, false);
+  tasks.push({text, category, priority, completed:false});
+  localStorage.setItem('tasks', JSON.stringify(tasks));
+  taskInput.value = '';
+}
+
+function createTaskElement(text, category, priority, completed) {
+  const li = document.createElement('li');
+  if(completed) li.classList.add('completed');
+
+  const taskInfo = document.createElement('div');
+  taskInfo.classList.add('task-info');
+
+  const taskText = document.createElement('span');
+  taskText.textContent = text;
+  taskText.classList.add('task-text');
+  taskInfo.appendChild(taskText);
+
+  const categorySpan = document.createElement('span');
+  categorySpan.textContent = category;
+  categorySpan.classList.add('category', category);
+  taskInfo.appendChild(categorySpan);
+
+  const prioritySpan = document.createElement('span');
+  prioritySpan.textContent = priority;
+  prioritySpan.classList.add('priority', priority);
+  taskInfo.appendChild(prioritySpan);
+
+  li.appendChild(taskInfo);
+
+  const deleteBtn = document.createElement('button');
+  deleteBtn.textContent = 'Delete';
+  deleteBtn.classList.add('deleteBtn');
+  deleteBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    li.remove();
+    updateLocalStorage();
+  });
+  li.appendChild(deleteBtn);
+
+  li.addEventListener('click', e => {
+    if(e.target !== deleteBtn) {
+      li.classList.toggle('completed');
+      updateLocalStorage();
+    }
+  });
+
+  li.draggable = true;
+  li.addEventListener('dragstart', () => li.classList.add('dragging'));
+  li.addEventListener('dragend', () => { li.classList.remove('dragging'); updateLocalStorage(); });
+
+  taskList.appendChild(li);
+}
+
+taskList.addEventListener('dragover', e => {
+  e.preventDefault();
+  const afterElement = getDragAfterElement(taskList, e.clientY);
+  const dragging = document.querySelector('.dragging');
+  if(afterElement == null) taskList.appendChild(dragging);
+  else taskList.insertBefore(dragging, afterElement);
+});
+
+function getDragAfterElement(container, y) {
+  const draggableElements = [...container.querySelectorAll('li:not(.dragging)')];
+  return draggableElements.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if(offset < 0 && offset > closest.offset) return {offset, element: child};
+    else return closest;
+  }, {offset: Number.NEGATIVE_INFINITY}).element;
+}
+
+function updateLocalStorage() {
+  const updatedTasks = [];
+  document.querySelectorAll('#taskList li').forEach(li => {
+    const text = li.querySelector('.task-text').textContent;
+    const category = li.querySelector('.category').textContent;
+    const priority = li.querySelector('.priority').textContent;
+    const completed = li.classList.contains('completed');
+    updatedTasks.push({text, category, priority, completed});
+  });
+  localStorage.setItem('tasks', JSON.stringify(updatedTasks));
+}
+</script>
+</body>
+</html>
